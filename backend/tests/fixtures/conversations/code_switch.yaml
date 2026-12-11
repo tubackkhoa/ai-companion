@@ -1,0 +1,10 @@
+name: code_switch
+description: Vietnamese with English work vocabulary, then a full switch to English and back.
+sessions:
+  - turns:
+      - user: "Chiều nay mình có meeting với team để review cái project mới, hơi stress."
+        expect: {language: vi}
+      - user: "Actually, can we talk in English for a bit? I want to practice."
+        expect: {language: en}
+      - user: "Thôi nói tiếng Việt lại đi, mệt quá rồi."
+        expect: {language: vi}

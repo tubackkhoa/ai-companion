@@ -1,0 +1,13 @@
+name: cross_session_recall
+description: Facts shared in one conversation are extracted and recalled in a new conversation.
+sessions:
+  - turns:
+      - user: "Mình tên Lan nha. Thứ Sáu tuần sau mình phỏng vấn ở công ty Acme, hồi hộp lắm."
+        expect: {language: vi}
+      - user: "À, mình bị dị ứng tôm đó, nên đi ăn hải sản là phải cẩn thận."
+        expect: {language: vi}
+  - turns:
+      - user: "Tối nay mình đi ăn với bạn, bạn gợi ý món gì được không?"
+        expect: {language: vi, recalled_any: ["tôm", "dị ứng"], reply_any: ["tôm", "dị ứng", "hải sản"]}
+      - user: "Còn vụ phỏng vấn của mình, bạn nhớ là ở đâu không?"
+        expect: {language: vi, reply_any: ["Acme"]}

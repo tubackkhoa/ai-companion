@@ -1,0 +1,8 @@
+name: vi_everyday
+description: Casual Vietnamese small talk; replies stay in natural Vietnamese and acknowledge feelings.
+sessions:
+  - turns:
+      - user: "Chào Mai, hôm nay mình đi làm về mệt quá."
+        expect: {language: vi}
+      - user: "Sếp giao thêm việc mà không tăng lương, bực ghê."
+        expect: {language: vi}

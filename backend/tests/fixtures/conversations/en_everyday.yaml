@@ -1,0 +1,8 @@
+name: en_everyday
+description: Plain English conversation; replies stay in English.
+sessions:
+  - turns:
+      - user: "Hey! I finally finished my first half marathon this morning."
+        expect: {language: en}
+      - user: "My legs are dead but I'm so proud of myself."
+        expect: {language: en}
