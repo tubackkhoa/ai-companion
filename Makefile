@@ -11,7 +11,7 @@ endif
 
 .DEFAULT_GOAL := help
 .PHONY: help env install infra infra-down infra-native infra-native-down infra-native-status migrate \
-        dev api worker inference agent console web test test-unit test-integration test-e2e test-voice \
+        dev start api worker inference agent console web test test-unit test-integration test-e2e test-voice \
         test-live test-web lint fmt
 
 help: ## Show this help
@@ -46,11 +46,15 @@ migrate: ## Apply DB migrations (app DB and test DB)
 
 # ── processes ────────────────────────────────────────────────────────────────
 # `-e /dev/null`: each process reads .env itself; honcho's parser drops spaces inside values ("Trúc Ly").
-dev: ## Run inference, api, worker, voice agent and web together (honcho)
+dev: ## Run inference, api, worker, voice agent and web together (honcho, auto-reload)
 	uv run --project $(BACKEND) honcho -e /dev/null -f Procfile.dev start
 
+start: ## Same processes for a server: no reload, production Next.js build (less memory)
+	cd frontend && pnpm build
+	uv run --project $(BACKEND) honcho -e /dev/null -f Procfile.prod start
+
 api: ## FastAPI on :8000
-	$(UV) uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload --reload-dir app
+	$(UV) uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir app
 
 worker: ## Background jobs (memory extraction, turn analysis)
 	$(UV) arq app.workers.settings.WorkerSettings

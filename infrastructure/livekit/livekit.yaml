@@ -6,9 +6,10 @@ rtc:
   tcp_port: 7881
   port_range_start: 50000
   port_range_end: 50020
-  # Docker Desktop on macOS: advertise loopback so a browser on the host can reach the mapped ports.
   use_external_ip: false
-  node_ip: 127.0.0.1
+  # The advertised media IP is NOT set here: a node_ip in this file overrides --node-ip / $NODE_IP.
+  # docker-compose.yml passes NODE_IP and scripts/native-infra.sh passes --node-ip (default 127.0.0.1,
+  # which suits a browser on the same machine; a remote server uses its public IP via LIVEKIT_NODE_IP).
 logging:
   level: info
 room:

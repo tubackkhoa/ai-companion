@@ -1,0 +1,7 @@
+# Lean process set for a server/droplet (run with `make start`): no auto-reload, prebuilt Next.js.
+# The inference server stays on 127.0.0.1: only the API and voice agent call it.
+inference: cd backend && uv run --no-sync python -m inference.server
+api: cd backend && uv run --no-sync uvicorn app.main:app --host 0.0.0.0 --port 8000
+worker: cd backend && uv run --no-sync arq app.workers.settings.WorkerSettings
+agent: cd backend && uv run --no-sync python -m voice_agent.agent start
+web: cd frontend && pnpm start

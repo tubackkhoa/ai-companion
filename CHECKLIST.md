@@ -12,6 +12,13 @@ Status as of 2026-12-11: **MVP complete, paused for review.** ✅ = built and co
 - ✅ Docker infrastructure (Postgres 17 + pgvector on 5433, Redis, LiveKit)
 - ✅ Native infrastructure without Docker (`make infra-native`), **on Ubuntu**: tested in a clean Ubuntu 24.04 container, covering `scripts/setup-ubuntu.sh`, up/down/status/re-run with Postgres 17 (PGDG) and 16 (Ubuntu archive), migrate, unit, integration and voice tests, and agent registration. See docs/deployment.md.
 - ☑️ Native infrastructure **on macOS**: the status check works, but `up` was **not run** because `postgresql@18`, `pgvector` and `livekit` are not installed via Homebrew here.
+- ✅ Remote access:
+  - `0.0.0.0` binds; `make start` production profile.
+  - LiveKit advertises the server's IP (`--node-ip`), checked in the livekit-server logs on macOS Docker and Linux native. E2E voice re-passed on macOS after the change.
+  - The browser LiveKit URL follows the request host (unit-tested).
+  - Voice panel explains the HTTPS/localhost mic requirement.
+  - Memory measured per process (docs/deployment.md).
+- ⬜ Not tested: a real droplet with a remote browser, and the HTTPS reverse-proxy recipe.
 - ⬜ Linux with an NVIDIA GPU (faster-whisper on CUDA) is untested; on CPU, STT is too slow for live voice (about 15 s per sentence on 2 vCPUs).
 - ☑️ `make dev` (honcho) starts the inference server, API, worker, voice agent and web together (verified once)
 - ✅ Config, structured logging with content redaction, async DB, Alembic migration for all 12 tables

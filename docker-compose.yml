@@ -36,13 +36,15 @@ services:
 
   livekit:
     image: livekit/livekit-server:latest
-    command: ["--config", "/etc/livekit.yaml"]
+    # --node-ip: the IP browsers send media to. Remote server: LIVEKIT_NODE_IP=<public IP>, LIVEKIT_BIND=0.0.0.0
+    # (the NODE_IP env var is ignored by livekit-server 1.14, so it is passed as a flag)
+    command: ["--config", "/etc/livekit.yaml", "--node-ip", "${LIVEKIT_NODE_IP:-127.0.0.1}"]
     environment:
       LIVEKIT_KEYS: "${LIVEKIT_API_KEY:-devkey}: ${LIVEKIT_API_SECRET:-devsecret_change_me_at_least_32_chars}"
     ports:
-      - "127.0.0.1:7880:7880"
-      - "127.0.0.1:7881:7881"
-      - "127.0.0.1:50000-50020:50000-50020/udp"
+      - "${LIVEKIT_BIND:-127.0.0.1}:7880:7880"
+      - "${LIVEKIT_BIND:-127.0.0.1}:7881:7881"
+      - "${LIVEKIT_BIND:-127.0.0.1}:50000-50020:50000-50020/udp"
     volumes:
       - ./infrastructure/livekit/livekit.yaml:/etc/livekit.yaml:ro
 

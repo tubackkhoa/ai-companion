@@ -51,6 +51,14 @@ make infra-native-down    # stop
 
 **Ubuntu without an NVIDIA GPU:** speech recognition runs on CPU. It is just as accurate (same test results) but slow: about 15 s per sentence with large-v3-turbo on a 2-core VM, which is too slow for live voice. Use an NVIDIA GPU (picked automatically), or set a smaller `STT_MODEL` such as `Systran/faster-whisper-small` (faster, less accurate in Vietnamese).
 
+### On a remote server (droplet / VPS)
+
+Use `make start` (production profile) and an 8 GB+ machine. See [docs/deployment.md](docs/deployment.md#remote-server-eg-a-digitalocean-droplet) for:
+- the firewall ports;
+- the LiveKit public IP (detected automatically);
+- why the microphone needs HTTPS or an SSH tunnel;
+- measured memory per process.
+
 ### Run processes individually
 
 | Command | What it runs | Port |

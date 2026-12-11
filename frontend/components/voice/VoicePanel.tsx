@@ -13,7 +13,7 @@ import {
 } from "@livekit/components-react";
 import { ConnectionState, MediaDeviceFailure, Track } from "livekit-client";
 import { Brain, Loader2, PhoneOff, WifiOff } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -29,11 +29,24 @@ interface Props {
   debug: boolean;
 }
 
+// Browsers only expose the microphone on https:// or localhost. Opening the app as http://<server-ip>
+// would fail later with an unhelpful "couldn't open the microphone", so say why up front.
+const noopSubscribe = () => () => {};
+const useSecureContext = () =>
+  useSyncExternalStore(noopSubscribe, () => window.isSecureContext, () => true);
+
+const INSECURE_MESSAGE =
+  "Voice needs a secure page: open the app over https://, or via localhost (e.g. an SSH tunnel: " +
+  "ssh -L 3000:localhost:3000 -L 7880:localhost:7880 <server>). Text chat works as is.";
+
 export function VoicePanel({ conversationId, onClose, onTurnSettled, debug }: Props) {
+  const secure = useSecureContext();
   const [conn, setConn] = useState<LiveKitToken | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [tokenError, setError] = useState<string | null>(null);
+  const error = secure ? tokenError : INSECURE_MESSAGE;
 
   useEffect(() => {
+    if (!secure) return; // no token → no agent dispatched for a session that can't use the mic
     let alive = true;
     api
       .livekitToken(conversationId)
@@ -42,7 +55,7 @@ export function VoicePanel({ conversationId, onClose, onTurnSettled, debug }: Pr
     return () => {
       alive = false;
     };
-  }, [conversationId]);
+  }, [conversationId, secure]);
 
   const onMediaFailure = useCallback((f?: MediaDeviceFailure) => {
     setError(

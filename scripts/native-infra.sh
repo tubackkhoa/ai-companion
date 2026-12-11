@@ -39,6 +39,13 @@ PG_PASSWORD="$(env_get POSTGRES_PASSWORD companion)"
 REDIS_PORT="$(sed -E 's#^redis://[^:/]+:([0-9]+).*#\1#' <<<"$(env_get REDIS_URL redis://localhost:6379/0)")"
 LK_KEY="$(env_get LIVEKIT_API_KEY devkey)"
 LK_SECRET="$(env_get LIVEKIT_API_SECRET)"
+# Address LiveKit advertises to browsers for media (ICE). livekit.yaml says 127.0.0.1 (same machine only).
+# On Linux default to the address of the default route, which is the public IP on a droplet/VPS; set
+# LIVEKIT_NODE_IP in .env when the server sits behind NAT (e.g. AWS: the elastic/public IP).
+LK_NODE_IP="$(env_get LIVEKIT_NODE_IP)"
+if [[ -z "$LK_NODE_IP" && "$(uname -s)" == "Linux" ]] && command -v ip >/dev/null 2>&1; then
+  LK_NODE_IP="$(ip -4 route get 1.1.1.1 2>/dev/null | sed -nE 's/.* src ([0-9.]+).*/\1/p' | head -1)"
+fi
 
 OS="$(uname -s)"
 if [[ "$OS" == "Darwin" ]]; then
@@ -151,11 +158,11 @@ lk_up() {
   [[ -n "$LK_SECRET" ]] || { echo "LIVEKIT_API_SECRET is empty in .env"; exit 1; }
   if port_open 7880; then echo "Port 7880 is busy (docker compose livekit still up?)"; exit 1; fi
   LIVEKIT_KEYS="$LK_KEY: $LK_SECRET" nohup livekit-server --config "$ROOT/infrastructure/livekit/livekit.yaml" \
-    >"$LOGS/livekit.log" 2>&1 &
+    --node-ip "${LK_NODE_IP:-127.0.0.1}" >"$LOGS/livekit.log" 2>&1 &
   echo $! >"$NATIVE/livekit.pid"
   for _ in $(seq 1 20); do port_open 7880 && break; sleep 0.25; done
   port_open 7880 || { echo "livekit-server failed to start, see $LOGS/livekit.log"; exit 1; }
-  echo "• livekit started on :7880"
+  echo "• livekit started on :7880 (media advertised on ${LK_NODE_IP:-127.0.0.1}, UDP 50000-50020 / TCP 7881)"
 }
 
 lk_down() {
