@@ -56,10 +56,17 @@ def _load(which: str):
                         "STT_ENGINE=mlx_whisper needs Apple Silicon. On Linux set STT_ENGINE=faster_whisper and "
                         "STT_MODEL=mobiuslabsgmbh/faster-whisper-large-v3-turbo in .env"
                     )
+                if not s.stt_model.startswith("mlx-community/") and "mlx" not in s.stt_model.lower():
+                    raise RuntimeError(f"STT_MODEL={s.stt_model!r} is not an MLX model; use mlx-community/whisper-large-v3-turbo")
                 from inference.stt.mlx_whisper_engine import MlxWhisperSTT
 
                 E.stt = MlxWhisperSTT(s.stt_model, languages=langs, vi_prompt=s.stt_vi_prompt)
             else:
+                if s.stt_model.startswith("mlx-community/"):
+                    raise RuntimeError(
+                        f"STT_MODEL={s.stt_model!r} is an MLX model; faster_whisper needs a CTranslate2 model such as "
+                        "mobiuslabsgmbh/faster-whisper-large-v3-turbo"
+                    )
                 from inference.stt.faster_whisper_engine import FasterWhisperSTT
 
                 E.stt = FasterWhisperSTT(s.stt_model, device=s.stt_device, languages=langs, vi_prompt=s.stt_vi_prompt)
