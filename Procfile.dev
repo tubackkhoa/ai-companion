@@ -1,6 +1,6 @@
 # Native dev processes (run with `make dev`; infrastructure must already be up: `make infra` or `make infra-native`)
 inference: cd backend && uv run python -m inference.server
-api: cd backend && uv run uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload --reload-dir app
+api: cd backend && uv run uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir app
 worker: cd backend && uv run arq app.workers.settings.WorkerSettings
 agent: cd backend && uv run python -m voice_agent.agent start
 web: cd frontend && pnpm dev
