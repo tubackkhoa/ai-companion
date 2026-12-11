@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import json
 import secrets
+import shutil
 import subprocess
 import time
 import uuid
@@ -33,6 +34,10 @@ def speech(text: str, voice: str = "Linh", rate: int | None = None) -> np.ndarra
     key = uuid.uuid5(uuid.NAMESPACE_URL, f"{voice}|{rate}|{text}").hex[:16]
     raw = FIXTURES / f"{voice.lower()}_{key}.s16"
     if not raw.exists():
+        if shutil.which("say") is None:  # Linux: the committed fixtures cover every phrase the tests use
+            import pytest
+
+            pytest.skip(f"speech fixture {raw.name} is not cached and macOS `say` is unavailable to create it")
         aiff = raw.with_suffix(".aiff")
         cmd = ["say", "-v", voice, "-o", str(aiff)] + (["-r", str(rate)] if rate else []) + [text]
         subprocess.run(cmd, check=True)

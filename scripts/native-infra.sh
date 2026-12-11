@@ -3,10 +3,13 @@
 #
 #   scripts/native-infra.sh up|down|status|logs
 #
-# Prerequisites (macOS / Homebrew):
-#   brew install postgresql@18 pgvector redis livekit
-# (Homebrew's pgvector bottle is built for postgresql@18/@19 only. Override the Postgres binaries
-#  with PG_BIN=/path/to/bin if you built pgvector yourself against another version.)
+# Prerequisites:
+#   macOS (Homebrew):   brew install postgresql@18 pgvector redis livekit
+#                       (Homebrew's pgvector bottle is built for postgresql@18/@19 only)
+#   Ubuntu / Debian:    scripts/setup-ubuntu.sh   (apt: postgresql + postgresql-<v>-pgvector,
+#                       redis-server; livekit-server from get.livekit.io)
+# Override the Postgres binaries with PG_BIN=/path/to/bin (the directory holding pg_ctl).
+# Run as a normal user, not root: initdb refuses to run as root.
 #
 # Everything lives under data/native/ and listens on the same ports as docker-compose
 # (Postgres 5433, Redis 6379, LiveKit 7880/7881 + UDP 50000-50020), so .env works unchanged and
@@ -37,22 +40,51 @@ REDIS_PORT="$(sed -E 's#^redis://[^:/]+:([0-9]+).*#\1#' <<<"$(env_get REDIS_URL 
 LK_KEY="$(env_get LIVEKIT_API_KEY devkey)"
 LK_SECRET="$(env_get LIVEKIT_API_SECRET)"
 
-if [[ -z "${PG_BIN:-}" ]]; then
-  for v in 18 19 17; do
-    if prefix="$(brew --prefix "postgresql@$v" 2>/dev/null)" && [[ -x "$prefix/bin/pg_ctl" ]]; then
-      PG_BIN="$prefix/bin"; break
+OS="$(uname -s)"
+if [[ "$OS" == "Darwin" ]]; then
+  PG_HINT="brew install postgresql@18 pgvector"
+  REDIS_HINT="brew install redis"
+  LK_HINT="brew install livekit"
+else
+  PG_HINT="sudo apt install postgresql postgresql-<version>-pgvector   (or run scripts/setup-ubuntu.sh)"
+  REDIS_HINT="sudo apt install redis-server"
+  LK_HINT="curl -sSL https://get.livekit.io | bash   (or run scripts/setup-ubuntu.sh)"
+fi
+
+# Newest Postgres install that has pgvector wins: Homebrew postgresql@N, then the Debian/Ubuntu layout
+# /usr/lib/postgresql/N/bin (apt and PGDG packages; pg_ctl/initdb are not on PATH there), then PATH.
+find_pg_bin() {
+  local v prefix dir candidates=()
+  if command -v brew >/dev/null 2>&1; then
+    for v in 19 18 17 16; do
+      prefix="$(brew --prefix "postgresql@$v" 2>/dev/null)" && candidates+=("$prefix/bin")
+    done
+  fi
+  for dir in $(ls -d /usr/lib/postgresql/*/bin 2>/dev/null | sort -t/ -k4 -rn); do candidates+=("$dir"); done
+  command -v pg_config >/dev/null 2>&1 && candidates+=("$(pg_config --bindir)")
+  local first=""
+  for dir in ${candidates[@]+"${candidates[@]}"}; do
+    [[ -x "$dir/pg_ctl" ]] || continue
+    [[ -n "$first" ]] || first="$dir"
+    if [[ -f "$("$dir/pg_config" --sharedir 2>/dev/null)/extension/vector.control" ]] \
+       || [[ -f "${dir%/bin}/share/postgresql/extension/vector.control" ]] \
+       || [[ -f "/usr/share/postgresql/$(basename "${dir%/bin}")/extension/vector.control" ]]; then
+      echo "$dir"; return
     fi
   done
-fi
+  echo "$first"  # no pgvector anywhere: pick one so the error below names the right version
+}
+[[ -n "${PG_BIN:-}" ]] || PG_BIN="$(find_pg_bin)"
 PGDATA="$NATIVE/postgres"
 
-port_open() { nc -z 127.0.0.1 "$1" >/dev/null 2>&1; }
-need() { command -v "$1" >/dev/null 2>&1 || { echo "Missing '$1'. $2"; exit 1; }; }
+# bash's /dev/tcp: no dependency on nc (BSD and GNU netcat take different flags)
+port_open() { (exec 3<>"/dev/tcp/127.0.0.1/$1") >/dev/null 2>&1; }
+need() { command -v "$1" >/dev/null 2>&1 || { echo "Missing '$1'. Install: $2"; exit 1; }; }
 
 # --- postgres -----------------------------------------------------------------------------------
 pg_up() {
-  [[ -n "${PG_BIN:-}" && -x "$PG_BIN/pg_ctl" ]] || {
-    echo "Postgres 18 not found. Install: brew install postgresql@18 pgvector"; exit 1; }
+  [[ -n "${PG_BIN:-}" && -x "$PG_BIN/pg_ctl" ]] || { echo "Postgres not found. Install: $PG_HINT"; exit 1; }
+  [[ "$(id -u)" != 0 ]] || { echo "Run as a normal user: Postgres' initdb refuses to run as root."; exit 1; }
   if [[ ! -f "$PGDATA/PG_VERSION" ]]; then
     echo "• initialising Postgres cluster in $PGDATA"
     local pwfile; pwfile="$(mktemp)"; echo "$PG_PASSWORD" >"$pwfile"
@@ -75,7 +107,9 @@ pg_up() {
     fi
     if ! "${psql[@]}" -d "$db" -c "CREATE EXTENSION IF NOT EXISTS vector; CREATE EXTENSION IF NOT EXISTS pgcrypto;" 2>"$LOGS/ext.err"; then
       cat "$LOGS/ext.err"
-      echo "pgvector is not available for $("$PG_BIN/postgres" --version). Install: brew install pgvector"
+      echo "pgvector is not available for $("$PG_BIN/postgres" --version) ($PG_BIN)."
+      if [[ "$OS" == "Darwin" ]]; then echo "Install: brew install pgvector"
+      else echo "Install: sudo apt install postgresql-$("$PG_BIN/pg_config" --version | sed -E 's/[^0-9]*([0-9]+).*/\1/')-pgvector"; fi
       exit 1
     fi
   done
@@ -95,7 +129,7 @@ redis_up() {
   if port_open "$REDIS_PORT"; then
     echo "• reusing the Redis already listening on :$REDIS_PORT"; return
   fi
-  need redis-server "Install: brew install redis"
+  need redis-server "$REDIS_HINT"
   mkdir -p "$NATIVE/redis"
   redis-server --port "$REDIS_PORT" --bind 127.0.0.1 --dir "$NATIVE/redis" --appendonly yes \
     --daemonize yes --pidfile "$NATIVE/redis.pid" --logfile "$LOGS/redis.log"
@@ -113,7 +147,7 @@ lk_up() {
   if [[ -f "$NATIVE/livekit.pid" ]] && kill -0 "$(cat "$NATIVE/livekit.pid")" 2>/dev/null; then
     echo "• livekit already running on :7880"; return
   fi
-  need livekit-server "Install: brew install livekit"
+  need livekit-server "$LK_HINT"
   [[ -n "$LK_SECRET" ]] || { echo "LIVEKIT_API_SECRET is empty in .env"; exit 1; }
   if port_open 7880; then echo "Port 7880 is busy (docker compose livekit still up?)"; exit 1; fi
   LIVEKIT_KEYS="$LK_KEY: $LK_SECRET" nohup livekit-server --config "$ROOT/infrastructure/livekit/livekit.yaml" \

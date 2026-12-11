@@ -10,7 +10,9 @@ Status as of 2026-12-11: **MVP complete, paused for review.** ✅ = built and co
 
 - ✅ Monorepo, uv backend, `.env.example` with every variable documented, `make env` secret generation
 - ✅ Docker infrastructure (Postgres 17 + pgvector on 5433, Redis, LiveKit)
-- ☑️ Native infrastructure without Docker: `make infra-native` (Homebrew Postgres 18 + pgvector, Redis, livekit-server). The script parses cleanly, but `up` was **not run here** because `postgresql@18`, `pgvector` and `livekit` are not installed on this machine.
+- ✅ Native infrastructure without Docker (`make infra-native`), **on Ubuntu**: tested in a clean Ubuntu 24.04 container, covering `scripts/setup-ubuntu.sh`, up/down/status/re-run with Postgres 17 (PGDG) and 16 (Ubuntu archive), migrate, unit, integration and voice tests, and agent registration. See docs/deployment.md.
+- ☑️ Native infrastructure **on macOS**: the status check works, but `up` was **not run** because `postgresql@18`, `pgvector` and `livekit` are not installed via Homebrew here.
+- ⬜ Linux with an NVIDIA GPU (faster-whisper on CUDA) is untested; on CPU, STT is too slow for live voice (about 15 s per sentence on 2 vCPUs).
 - ☑️ `make dev` (honcho) starts the inference server, API, worker, voice agent and web together (verified once)
 - ✅ Config, structured logging with content redaction, async DB, Alembic migration for all 12 tables
 - ✅ Auth: argon2, JWT access token plus rotating single-use refresh token, httpOnly cookies or Bearer

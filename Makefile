@@ -2,6 +2,12 @@
 SHELL := /bin/bash
 BACKEND := backend
 UV := cd $(BACKEND) && uv run
+# Inference extra: MLX/Metal on Apple Silicon, faster-whisper elsewhere (CUDA if an NVIDIA GPU is present, else CPU).
+ifeq ($(shell uname -s)-$(shell uname -m),Darwin-arm64)
+INFERENCE_EXTRA ?= inference-mlx
+else
+INFERENCE_EXTRA ?= inference-cuda
+endif
 
 .DEFAULT_GOAL := help
 .PHONY: help env install infra infra-down infra-native infra-native-down infra-native-status migrate \
@@ -14,8 +20,8 @@ help: ## Show this help
 env: ## Create .env with generated secrets (never overwrites)
 	@scripts/gen-env.sh
 
-install: ## Install backend (Apple Silicon: MLX inference) and frontend deps
-	cd $(BACKEND) && uv sync --extra voice --extra inference-mlx --extra dev
+install: ## Install backend + frontend deps (inference: MLX on Apple Silicon, faster-whisper on Linux)
+	cd $(BACKEND) && uv sync --extra voice --extra $(INFERENCE_EXTRA) --extra dev
 	cd frontend && pnpm install
 
 # ── infrastructure ────────────────────────────────────────────────────────────

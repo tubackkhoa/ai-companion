@@ -23,12 +23,17 @@ The MVP is built and tested for **local development on Apple Silicon**. This pag
 - `LOG_CONTENT=false` (the default) keeps conversation text out of logs.
 - Terminate TLS in front of Next.js and LiveKit.
 
-## Linux + NVIDIA (outline)
+## Linux (Ubuntu / Debian)
 
 ```bash
-uv sync --extra voice --extra inference-cuda   # faster-whisper instead of mlx-whisper
-STT_ENGINE=faster_whisper STT_MODEL=mobiuslabsgmbh/faster-whisper-large-v3-turbo STT_DEVICE=cuda \
-  uv run python -m inference.server
+scripts/setup-ubuntu.sh        # apt: Postgres 17 + pgvector (apt.postgresql.org), redis, ffmpeg, portaudio; livekit-server; uv
+make env                       # on Linux this writes STT_ENGINE=faster_whisper + the faster-whisper model
+make install                   # uv sync --extra voice --extra inference-cuda --extra dev, then pnpm install
+make infra-native && make migrate && make dev
 ```
+
+Checked on 2026-12-11 in a clean Ubuntu 24.04 (arm64) container. The steps above worked: setup script, `make env`, `make install` (backend), `make infra-native` up, re-run, down and status (with both PGDG Postgres 17 and Ubuntu's own `postgresql-16` + `postgresql-16-pgvector`), `make migrate`, 88 unit tests, 30 integration tests, the 10 voice tests on CPU, and the voice agent registering with LiveKit. **Not checked there:** an NVIDIA GPU, the frontend (no Node in the container), and the e2e latency tests. On CPU those would fail their timing limits: STT took about 15 s per sentence on 2 vCPUs.
+
+`STT_DEVICE=auto` uses CUDA when CTranslate2 sees a GPU, otherwise CPU int8. CUDA needs cuBLAS and cuDNN 9 for CUDA 12 (see the faster-whisper README).
 
 VieNeu runs on CPU (ONNX) on any platform, and bge-m3 uses CUDA when available (`EMBEDDING_DEVICE`).

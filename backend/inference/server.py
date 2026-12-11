@@ -8,7 +8,9 @@ PCM16 mono while it is being generated.
 from __future__ import annotations
 
 import asyncio
+import platform
 import secrets
+import sys
 import threading
 import time
 from collections.abc import AsyncIterator
@@ -49,6 +51,11 @@ def _load(which: str):
             langs = [x.strip() for x in s.stt_languages.split(",") if x.strip()]
             t0 = time.perf_counter()
             if s.stt_engine == "mlx_whisper":
+                if sys.platform != "darwin" or platform.machine() != "arm64":
+                    raise RuntimeError(
+                        "STT_ENGINE=mlx_whisper needs Apple Silicon. On Linux set STT_ENGINE=faster_whisper and "
+                        "STT_MODEL=mobiuslabsgmbh/faster-whisper-large-v3-turbo in .env"
+                    )
                 from inference.stt.mlx_whisper_engine import MlxWhisperSTT
 
                 E.stt = MlxWhisperSTT(s.stt_model, languages=langs, vi_prompt=s.stt_vi_prompt)
